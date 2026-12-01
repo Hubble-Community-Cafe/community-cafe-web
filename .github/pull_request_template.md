@@ -1,18 +1,22 @@
+<!--
+Release PR (develop into main): title it vX.Y.Z, for example v1.7.0. That title is the release
+version; nothing in the code needs bumping. The GitHub release notes are generated from the
+commits, so this description can stay empty or hold only what the commits do not say.
+-->
+
 ## What does this PR do?
-<!-- Brief description of the changes -->
+<!-- One or two lines. -->
 
 ## Type of change
 - [ ] Bug fix
 - [ ] New feature
 - [ ] Refactor / code improvement
-- [ ] Documentation
+- [ ] Dependency updates
 - [ ] CI / DevOps
-- [ ] Other: <!-- describe -->
+- [ ] Documentation
 
 ## Checklist
-- [ ] I have tested this locally (Docker Compose)
-- [ ] All tests pass (also pipeline check)
-- [ ] Design parity verified against the live site (for public-site changes)
-- [ ] Mobile layout checked (for public-site changes)
-- [ ] No secrets or credentials are committed
-- [ ] README / docs updated (if needed)
+- [ ] Tested locally or covered by the pipeline
+- [ ] Public-site change: design parity with the live site and mobile layout checked
+- [ ] No secrets or credentials committed
+- [ ] README / in-app help updated (if needed)
