@@ -2,8 +2,12 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { sentryVitePlugin } from '@sentry/vite-plugin'
-// Versioned once, at the root (the workspace package.json files stay 0.0.0).
-import { version } from '../package.json'
+// The release version comes from the build (APP_VERSION, the release PR title); the root
+// package.json only holds the 0.0.0 placeholder for local builds.
+import { appVersion } from '@cafe/shared-web/vite.version.js'
+import { version as packageVersion } from '../package.json'
+
+const version = appVersion(packageVersion)
 
 // https://vite.dev/config/
 export default defineConfig({

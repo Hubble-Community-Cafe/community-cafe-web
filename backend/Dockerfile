@@ -5,7 +5,10 @@ WORKDIR /app
 COPY pom.xml .
 RUN mvn -q -B dependency:go-offline
 COPY src ./src
-RUN mvn -q -B clean package -DskipTests
+# Release version (the release PR title, passed by CI); feeds the Sentry release name. Declared
+# after go-offline so a new version does not invalidate the dependency layer.
+ARG APP_VERSION=0.0.0
+RUN mvn -q -B clean package -DskipTests -Dapp.version="$APP_VERSION"
 
 # Stage 2: run
 # Alpine/musl JRE: much smaller attack surface than the Ubuntu-based tag (no perl etc.).

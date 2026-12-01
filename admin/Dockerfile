@@ -19,9 +19,13 @@ COPY shared-web/ ./shared-web/
 COPY admin/ ./admin/
 
 ARG SENTRY_ORG
+# Release version (the release PR title, passed by CI); empty falls back to the root package.json
+# 0.0.0. Declared after npm ci, so a new version does not invalidate the dependency layer.
+ARG APP_VERSION=
 RUN --mount=type=secret,id=SENTRY_AUTH_TOKEN \
     SENTRY_AUTH_TOKEN=$(cat /run/secrets/SENTRY_AUTH_TOKEN 2>/dev/null) \
     SENTRY_ORG=${SENTRY_ORG} \
+    APP_VERSION="$APP_VERSION" \
     npm run build --workspace @cafe/admin
 
 # Production stage

@@ -107,6 +107,38 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # ==================== RELEASE VERSION (main only) ====================
+  # The version is the title of the release PR (vX.Y.Z) that produced this push; package.json and
+  # pom.xml only hold 0.0.0. A push to main without such a PR fails here, so nothing is approved,
+  # built or tagged. The title was already checked on the PR (release-title.yml).
+  release-version:
+    name: Read release version
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      pr: ${{ steps.version.outputs.pr }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Read release version from the merged PR title
+        id: version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PR_JSON=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/pulls" \
+            --jq '[.[] | select(.base.ref == "main")][0] // empty')
+          if [ -z "$PR_JSON" ]; then
+            echo "::error::No PR into main found for ${{ github.sha }}. Release through a PR from develop titled vX.Y.Z."
+            exit 1
+          fi
+          VERSION=$(node scripts/release.mjs parse "$(jq -r '.title' <<<"$PR_JSON")")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "pr=$(jq -r '.number' <<<"$PR_JSON")" >> "$GITHUB_OUTPUT"
+          echo "Releasing v$VERSION"
+
   # ==================== PUBLISH GATE (main only) ====================
   # Nothing reaches GHCR until a maintainer approves it, so a merge alone cannot
   # publish an image. Enforced by the `production` environment's required
@@ -117,22 +149,22 @@ jobs:
   # pending deployment per service.
   approve-publish:
     name: Await publish approval
-    needs: [backend, frontend, e2e]
+    needs: [backend, frontend, e2e, release-version]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
     steps:
-      - run: echo "Publishing ${{ github.sha }} approved."
+      - run: echo "Publishing v${{ needs.release-version.outputs.version }} (${{ github.sha }}) approved."
 
   # ==================== BUILD & PUSH IMAGES (main only) ====================
   # On every push to main, after tests pass and publishing is approved, build and
-  # push one image per service to GHCR. The version comes from the root
-  # package.json (no manual git tag): images are tagged :latest, :v<version>,
-  # and :main-<sha>.
+  # push one image per service to GHCR. The version is the release PR title (see
+  # release-version): images are tagged :latest, :v<version> and :main-<sha>, and
+  # the build gets it as APP_VERSION for the Sentry release names.
   images:
     name: Build & push (${{ matrix.service }})
-    # approve-publish already depends on the three test jobs, so ordering holds.
-    needs: [approve-publish]
+    # approve-publish already depends on the test jobs and release-version, so ordering holds.
+    needs: [approve-publish, release-version]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -155,7 +187,7 @@ jobs:
       - name: Resolve version and image name
         id: meta
         run: |
-          echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "version=${{ needs.release-version.outputs.version }}" >> "$GITHUB_OUTPUT"
           # GHCR requires a lowercase namespace.
           echo "image=ghcr.io/$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')-${{ matrix.service }}" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
@@ -179,6 +211,7 @@ jobs:
           cache-to: type=gha,mode=max
           build-args: |
             SENTRY_ORG=stichting-bar-potential
+            APP_VERSION=${{ steps.meta.outputs.version }}
           secrets: |
             SENTRY_AUTH_TOKEN=${{ secrets.SENTRY_AUTH_TOKEN }}
       # Image scanning is best-effort: it must not block a deploy whose images
@@ -200,46 +233,53 @@ jobs:
           sarif_file: trivy-${{ matrix.service }}.sarif
           category: trivy-${{ matrix.service }}
 
-  # ==================== GITHUB RELEASE (new version only) ====================
-  # Cut a release v<version> only when that tag does not already exist, so a push
-  # to main that doesn't bump the version just refreshes :latest.
+  # ==================== GITHUB RELEASE ====================
+  # Tag vX.Y.Z on the release commit, with notes generated from the release PR's commits
+  # (dependency updates in their own section), so the PR description needs no change list.
+  # Skipped when the tag already exists (a re-run).
   release:
     name: GitHub Release
-    needs: images
+    needs: [images, release-version]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      VERSION: v${{ needs.release-version.outputs.version }}
+      PR_NUMBER: ${{ needs.release-version.outputs.pr }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-      - name: Resolve version
-        id: version
-        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
       - name: Check if tag exists
         id: tag
         run: |
-          if git ls-remote --tags origin "v${{ steps.version.outputs.version }}" | grep -q .; then
+          if git ls-remote --tags origin "$VERSION" | grep -q .; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Create release
         if: steps.tag.outputs.exists == 'false'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "v${{ steps.version.outputs.version }}" \
-            --title "v${{ steps.version.outputs.version }}" \
-            --generate-notes
+          {
+            echo "Release PR: #$PR_NUMBER"
+            echo ""
+            gh api --paginate "repos/${{ github.repository }}/pulls/$PR_NUMBER/commits" \
+              --jq '.[].commit.message | split("\n")[0]' | node scripts/release.mjs notes
+          } > /tmp/release_body.md
+
+          gh release create "$VERSION" \
+            --target "${{ github.sha }}" \
+            --title "$VERSION" \
+            --notes-file /tmp/release_body.md
 
   # ==================== SENTRY RELEASE ====================
   # One release per project, named <project>@<version> exactly like the SDKs and the source map
   # upload, so the commits and deploy land on the release the events report.
   sentry-release:
     name: Sentry Release (${{ matrix.project }})
-    needs: images
+    needs: [images, release-version]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     strategy:
@@ -249,9 +289,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-      - name: Resolve version
-        id: version
-        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
       - name: Create Sentry release
         uses: getsentry/action-release@2e505a70ff06dac263413242aa3617fec90134e5 # v3
         env:
@@ -259,5 +296,5 @@ jobs:
           SENTRY_ORG: stichting-bar-potential
         with:
           projects: ${{ matrix.project }}
-          version: ${{ matrix.project }}@${{ steps.version.outputs.version }}
+          version: ${{ matrix.project }}@${{ needs.release-version.outputs.version }}
           environment: production
