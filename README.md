@@ -176,4 +176,4 @@ The release version is the title of the release PR from `develop` into `main`, f
 
 ## Contributing
 
-Conventional Commits, branch off `main`, every PR requires owner approval (see [`.github/pull_request_template.md`](.github/pull_request_template.md)). Open issues from one of the templates (bug report, feature request, task / improvement); blank issues are turned off, and security vulnerabilities are reported by email instead (see the issue chooser).
+Conventional Commits, branch off `develop` and open the PR into `develop`, every PR requires owner approval (see [`.github/pull_request_template.md`](.github/pull_request_template.md)). Open issues from one of the templates (bug report, feature request, task / improvement); blank issues are turned off, and security vulnerabilities are reported by email instead (see the issue chooser).
