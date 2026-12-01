@@ -36,7 +36,7 @@ interface SentrySdk {
 interface InitSentryOptions {
   /** Sentry project slug, e.g. `community-cafe-public-meteor`. */
   project: string
-  /** App version, from the root package.json via the build's `__APP_VERSION__`. */
+  /** App version via the build's `__APP_VERSION__`: the release PR title in CI, else the root package.json (0.0.0). */
   version: string
   /** DSN from the runtime config; an unset or unreplaced `__PLACEHOLDER__` leaves Sentry off. */
   dsn: string | undefined

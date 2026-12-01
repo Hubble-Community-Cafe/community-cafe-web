@@ -11,13 +11,16 @@
     "./testing/forms": "./src/testing/forms.ts",
     "./theme.css": "./src/theme/theme.css",
     "./tsconfig.base.json": "./tsconfig.base.json",
-    "./eslint.config.base.js": "./eslint.config.base.js"
+    "./eslint.config.base.js": "./eslint.config.base.js",
+    "./vite.version.js": "./vite.version.js"
   },
   "files": [
     "src",
     "fonts",
     "tsconfig.base.json",
-    "eslint.config.base.js"
+    "eslint.config.base.js",
+    "vite.version.js",
+    "vite.version.d.ts"
   ],
   "scripts": {
     "build": "tsc --noEmit",
