@@ -9,6 +9,7 @@
  */
 
 import type { BrowserOptions, browserTracingIntegration, Event } from '@sentry/browser'
+import { isReloadingForNewBuild } from './chunkReload'
 
 /** Scripts injected by browser extensions, matched against the stack frames' file URLs. */
 export const SENTRY_DENY_URLS: (string | RegExp)[] = [
@@ -21,6 +22,9 @@ export const SENTRY_IGNORE_ERRORS: (string | RegExp)[] = [
   /Invalid call to runtime\.sendMessage\(\)/,
   /Could not establish connection\. Receiving end does not exist/,
   'Extension context invalidated',
+  // Engines without Array.prototype.at, which every browser we support has. Seen only from one
+  // scraper with a fake browser name, crashing inside the web-vitals code the SDK bundles.
+  /\.at is not a function/,
 ]
 
 /** A frame from a script file (our bundle or `config.js`), with or without a query or hash. */
@@ -77,7 +81,8 @@ export function initSentry(sdk: SentrySdk, options: InitSentryOptions): boolean 
     tracesSampleRate: 0.1,
     denyUrls: SENTRY_DENY_URLS,
     ignoreErrors: SENTRY_IGNORE_ERRORS,
-    beforeSend: (event) => (isInjectedScriptError(event) ? null : event),
+    // While the page reloads for a new build, errors from the half-loaded old one are expected.
+    beforeSend: (event) => (isReloadingForNewBuild() || isInjectedScriptError(event) ? null : event),
   })
   return true
 }

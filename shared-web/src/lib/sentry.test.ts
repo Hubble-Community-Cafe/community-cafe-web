@@ -1,6 +1,9 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { eventFiltersIntegration } from '@sentry/browser'
 import type { BrowserOptions, ErrorEvent, Event } from '@sentry/browser'
+const reloading = vi.hoisted(() => ({ value: false }))
+vi.mock('./chunkReload', () => ({ isReloadingForNewBuild: () => reloading.value }))
+
 import { initSentry, isInjectedScriptError, sentryRelease, SENTRY_DENY_URLS, SENTRY_IGNORE_ERRORS } from './sentry'
 
 /** Stands in for @sentry/browser: the integration has the shape the real one returns, hooks unused. */
@@ -77,6 +80,10 @@ describe('noise filters', () => {
     expect(isDropped(errorEvent('Something broke', filename))).toBe(true)
   })
 
+  it('drops the Array.prototype.at error from outdated engines (a scraper inside web-vitals)', () => {
+    expect(isDropped(errorEvent('this.o.at is not a function'))).toBe(true)
+  })
+
   it('keeps errors from our own bundle', () => {
     expect(isDropped(errorEvent('Cannot read properties of undefined'))).toBe(false)
   })
@@ -135,5 +142,20 @@ describe('isInjectedScriptError', () => {
     expect(beforeSend!(framesEvent(['/cafe/menu']) as ErrorEvent, hint)).toBeNull()
     const ours = framesEvent(['https://hubble.cafe/assets/index-abc.js']) as ErrorEvent
     expect(beforeSend!(ours, hint)).toBe(ours)
+  })
+})
+
+describe('beforeSend during a reload for a new build', () => {
+  afterEach(() => { reloading.value = false })
+
+  it('drops every event once installChunkReload has started reloading the page', () => {
+    const sdk = fakeSdk()
+    initSentry(sdk, { ...base, dsn: 'https://key@sentry.example/1' })
+    const { beforeSend } = sdk.init.mock.calls[0][0] as BrowserOptions
+    const ours = errorEvent("undefined is not an object (evaluating 'e._result.default')") as ErrorEvent
+
+    expect(beforeSend!(ours, {})).toBe(ours)
+    reloading.value = true
+    expect(beforeSend!(ours, {})).toBeNull()
   })
 })
