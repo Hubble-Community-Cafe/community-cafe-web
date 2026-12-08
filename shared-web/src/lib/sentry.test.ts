@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { eventFiltersIntegration } from '@sentry/browser'
-import type { Event } from '@sentry/browser'
-import { initSentry, sentryRelease, SENTRY_DENY_URLS, SENTRY_IGNORE_ERRORS } from './sentry'
+import type { BrowserOptions, ErrorEvent, Event } from '@sentry/browser'
+import { initSentry, isInjectedScriptError, sentryRelease, SENTRY_DENY_URLS, SENTRY_IGNORE_ERRORS } from './sentry'
 
 /** Stands in for @sentry/browser: the integration has the shape the real one returns, hooks unused. */
 function fakeSdk() {
@@ -91,5 +91,49 @@ describe('noise filters', () => {
       },
     }
     expect(isDropped(event)).toBe(false)
+  })
+})
+
+describe('isInjectedScriptError', () => {
+  function framesEvent(filenames: (string | undefined)[]): Event {
+    return {
+      exception: {
+        values: [{
+          type: 'RangeError',
+          value: 'Maximum call stack size exceeded.',
+          stacktrace: { frames: filenames.map((filename) => ({ filename, function: 'Ak', lineno: 235 })) },
+        }],
+      },
+    }
+  }
+
+  it.each([
+    ['the page path', ['/cafe/menu', '/cafe/menu']],
+    ['the full page URL', ['https://hubble.cafe/cafe/menu']],
+    ['no file at all', ['undefined']],
+    ['missing filenames', [undefined]],
+  ])('flags a stack that only points at %s', (_label, filenames) => {
+    expect(isInjectedScriptError(framesEvent(filenames))).toBe(true)
+  })
+
+  it('keeps a stack with any frame from one of our script files', () => {
+    expect(isInjectedScriptError(framesEvent(['/cafe/menu', 'https://hubble.cafe/assets/index-jVEqjCho.js']))).toBe(false)
+    expect(isInjectedScriptError(framesEvent(['https://hubble.cafe/config.js?v=2']))).toBe(false)
+  })
+
+  it('keeps events without a stack, so nothing is dropped on a guess', () => {
+    expect(isInjectedScriptError({ exception: { values: [{ type: 'Error', value: 'Na' }] } })).toBe(false)
+    expect(isInjectedScriptError({ message: 'hello' })).toBe(false)
+  })
+
+  it('is applied before sending', () => {
+    const sdk = fakeSdk()
+    initSentry(sdk, { ...base, dsn: 'https://key@sentry.example/1' })
+    const { beforeSend } = sdk.init.mock.calls[0][0] as BrowserOptions
+    const hint = {}
+
+    expect(beforeSend!(framesEvent(['/cafe/menu']) as ErrorEvent, hint)).toBeNull()
+    const ours = framesEvent(['https://hubble.cafe/assets/index-abc.js']) as ErrorEvent
+    expect(beforeSend!(ours, hint)).toBe(ours)
   })
 })
