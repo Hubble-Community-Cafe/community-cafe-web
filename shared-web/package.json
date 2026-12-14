@@ -31,12 +31,12 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@sentry/browser": "^11.20.0",
+    "@sentry/browser": "^11.23.0",
     "clsx": "^2.1.1",
     "tailwind-merge": "^3.7.3"
   },
   "peerDependencies": {
-    "altcha": "^3.7.0",
+    "altcha": "^3.8.0",
     "react": "^19.3.1",
     "react-router-dom": "^7.18.7"
   },
@@ -46,10 +46,10 @@
     "@testing-library/react": "^16.3.3",
     "@types/react": "^19.3.3",
     "@vitest/coverage-v8": "^5.0.0",
-    "altcha": "^3.7.0",
+    "altcha": "^3.8.0",
     "eslint": "^10.16.0",
-    "globals": "^17.14.0",
-    "jsdom": "^31.0.0",
+    "globals": "^17.15.0",
+    "jsdom": "^31.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7",
