@@ -296,5 +296,5 @@ jobs:
           SENTRY_ORG: stichting-bar-potential
         with:
           projects: ${{ matrix.project }}
-          version: ${{ matrix.project }}@${{ needs.release-version.outputs.version }}
+          release: ${{ matrix.project }}@${{ needs.release-version.outputs.version }}
           environment: production
