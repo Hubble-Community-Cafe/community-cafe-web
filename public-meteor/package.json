@@ -15,15 +15,15 @@
   },
   "dependencies": {
     "@cafe/shared-web": "*",
-    "@sentry/react": "^11.27.0",
-    "altcha": "^3.9.0",
-    "lucide-react": "^1.91.0",
+    "@sentry/react": "^11.28.0",
+    "altcha": "^3.9.2",
+    "lucide-react": "^1.94.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
-    "@sentry/vite-plugin": "^11.27.0",
+    "@sentry/vite-plugin": "^11.28.0",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
@@ -40,6 +40,6 @@
     "tailwindcss": "^4.3.1",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2",
-    "vite": "^8.4.4"
+    "vite": "^8.4.6"
   }
 }
